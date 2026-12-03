@@ -83,5 +83,10 @@ export default defineConfig(({ mode }) => {
       // 何も公開しない。
       sourcemap: 'hidden',
     },
+    test: {
+      fakeTimers: {
+        fakeNodeBuiltins: true,
+      },
+    },
   };
 });
