@@ -64,6 +64,21 @@ itself — `gh api repos/<owner>/<repo>/pulls/<n>/comments` (inline findings by
 explicitly assess every finding. These are separate from any review loop run
 locally and are easy to miss because they arrive asynchronously after a push.
 
+### Fast test loop (Vitest 5.1)
+
+Two Vitest 5.1 flags speed up the local edit–test loop (both are passed through `bun run test -- ...`):
+
+- `bun run test -- --lastFailed` re-runs only the tests that failed in the last run.
+- `bun run test -- --sinceLastRun` re-runs only the tests whose recorded dependencies changed since their last run, plus the tests that failed in their last run.
+
+Caveats:
+
+- Both rely on the local cache (`node_modules/.vitest-cache`): no benefit in CI or on a fresh checkout, and clearing the cache wipes the records.
+- After a fully green run, `--lastFailed` executes zero tests — that is not a substitute for a green full run.
+- `--sinceLastRun` is mtime-based and errs toward running more after branch switches or checkouts, never fewer.
+
+The final gate before pushing is always the full `bun run test`, never these flags. If wait-style assertions (`expect.poll`, `vi.waitFor`) are ever added to the Vitest suites (today they exist only in the Playwright e2e suite), `--experimental.traceTimeline` records those steps and prints a timeline for failed tests.
+
 ### Static analysis / testing gotcha
 
 `fallow health` (part of `bun run analyze` and CI) **requires** `coverage/coverage-final.json`; run `bun run test:coverage` first if invoking `fallow` directly (`bun run analyze` already does). The ctx helper layer of `packages/server` (world / occupancy / sendAllowance) is unit-tested through the official module test harness (`spacetimedb/server/test-utils`, wired in `packages/server/vite.config.ts`; see `packages/server/test/harness.ts`) — the real `spacetimedb/server` entry cannot be imported outside a host because it loads the host-only `spacetime:sys` module, so the harness's portable in-process datastore stands in. The reducer files' flows that need no live providers are covered end-to-end by e2e, and all testable pure logic lives in `packages/shared`.
