@@ -1,7 +1,8 @@
 import { fileURLToPath } from 'node:url';
 import posthogRollupPlugin from '@posthog/rollup-plugin';
 import react from '@vitejs/plugin-react';
-import { defineConfig, loadEnv, type PluginOption } from 'vite';
+import { loadEnv, type PluginOption } from 'vite';
+import { defineConfig } from 'vite-plus';
 
 /**
  * リポジトリルート(Stripe Projects 管理の .env が置かれている場所)。
