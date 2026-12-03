@@ -74,7 +74,7 @@ Two Vitest 5.1 flags speed up the local edit–test loop (both are passed throug
 Caveats:
 
 - Both rely on the local cache (`node_modules/.vitest-cache`): no benefit in CI or on a fresh checkout, and clearing the cache wipes the records.
-- After a fully green run, `--lastFailed` executes zero tests — that is not a substitute for a green full run.
+- After a fully green run, `--lastFailed` has nothing to re-run and exits with code 1 (`No failed tests found`) — that is expected, not a test failure, and not a substitute for a green full run.
 - `--sinceLastRun` is mtime-based and errs toward running more after branch switches or checkouts, never fewer.
 
 The final gate before pushing is always the full `bun run test`, never these flags. If wait-style assertions (`expect.poll`, `vi.waitFor`) are ever added to the Vitest suites (today they exist only in the Playwright e2e suite), `--experimental.traceTimeline` records those steps and prints a timeline for failed tests.
