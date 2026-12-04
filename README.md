@@ -60,7 +60,7 @@ ImportLint の対象外です（`alchemy.run.ts` は alchemy CLI が実行する
 - **overrides**（ルート `package.json`）— alchemy の peer 要求に合わせて
   `@effect/platform-bun` / `@effect/platform-node-shared` / `@effect/sql-d1`
   を 4.2.0 に揃えます（infra の `effect` / `@effect/platform-node`
-  と一緒に上げること。alchemy 側の peer が `^4.2.0` のため、片方だけの更新は
+  と一緒に上げること。alchemy 側の peer が `~4.2.0` のため、片方だけの更新は
   できません。`@effect/vitest` は beta.88 の依存ツリーでは解決されなくなった
   ため override を外しました。将来 alchemy の任意 peer として採用するときは、
   pin ではなく infra への明示依存として足します）。`chokidar` は 4.0.1 に固定します。`@assetpack/core` が宣言する
