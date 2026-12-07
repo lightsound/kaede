@@ -22,6 +22,7 @@ paths:
 # (pullfrog.yml's commented-out Bedrock/Vertex/OpenAI-compatible lines are YAML
 # comments, not expressions, so they are not checked.)
 config-secrets:
+  - ALCHEMY_STATE_DEPLOY_KEY
   - ANTHROPIC_API_KEY
   - CLAUDE_CODE_OAUTH_TOKEN
   - CLOUDFLARE_API_TOKEN

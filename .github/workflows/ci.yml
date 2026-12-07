@@ -3,6 +3,8 @@ name: CI
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'infra/.alchemy/state/**'
   pull_request:
   # Manual escape hatch: dispatching on main re-runs the full pipeline
   # (checks + deploy), e.g. to re-deploy without an empty commit. Dispatching
@@ -389,14 +391,13 @@ jobs:
 
       # Alchemy keeps its state in files that are committed to git (README
       # 「Alchemy のステート管理」), and a deploy rewrites them, so push the
-      # diff back to the ref that was deployed. Recursion is prevented by the
-      # documented GitHub behavior that pushes made with the workflow's own
-      # GITHUB_TOKEN do not trigger new workflow runs — this step relies on
-      # that; if the checkout ever switches to a PAT or an app token, add an
-      # explicit guard. The rebase keeps us on top of commits that landed
-      # concurrently (deploys themselves are serialized by the concurrency
-      # group, so two state commits can never race each other).
+      # diff back via the repo-scoped deploy key (allowed to bypass the main
+      # ruleset). Recursion is prevented by both paths-ignore above and
+      # [skip ci] in the commit message. The rebase keeps us on top of commits
+      # that landed concurrently (deploys themselves are serialized).
       - name: Commit Alchemy state
+        env:
+          ALCHEMY_STATE_DEPLOY_KEY: ${{ secrets.ALCHEMY_STATE_DEPLOY_KEY }}
         run: |
           git add infra/.alchemy/state/kaede/prod
           if git diff --cached --quiet; then
@@ -405,15 +406,25 @@ jobs:
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "chore(deploy): Alchemy ステートを更新 (run ${GITHUB_RUN_ID})"
+          git commit -m "chore(deploy): Alchemy ステートを更新 (run ${GITHUB_RUN_ID}) [skip ci]"
+          push_remote="origin"
+          key_file=""
+          if [ -n "$ALCHEMY_STATE_DEPLOY_KEY" ]; then
+            key_file="$(mktemp)"
+            trap 'rm -f "$key_file"' EXIT
+            printf '%s\n' "$ALCHEMY_STATE_DEPLOY_KEY" > "$key_file"
+            chmod 600 "$key_file"
+            mkdir -p "$HOME/.ssh"
+            chmod 700 "$HOME/.ssh"
+            printf '%s\n' 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' >> "$HOME/.ssh/known_hosts"
+            export GIT_SSH_COMMAND="ssh -i ${key_file} -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes"
+            push_remote="git@github.com:${GITHUB_REPOSITORY}.git"
+          fi
           # Rebase-then-push can still lose a race against a commit that lands
-          # in between, so retry a few times before giving up. The rebase is
-          # inside the retried condition (not a bare statement) so a transient
-          # pull failure doesn't kill the step via errexit; a leftover
-          # conflicted rebase is aborted before the next attempt.
+          # in between, so retry a few times before giving up.
           for attempt in 1 2 3; do
-            if git pull --rebase origin "$GITHUB_REF_NAME" \
-                && git push origin "HEAD:$GITHUB_REF_NAME"; then
+            if git pull --rebase "$push_remote" "$GITHUB_REF_NAME" \
+                && git push "$push_remote" "HEAD:$GITHUB_REF_NAME"; then
               exit 0
             fi
             git rebase --abort 2>/dev/null || true

@@ -28,6 +28,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           node --input-type=module <<'EOF'
+          import { execFileSync } from "node:child_process";
           import fs from "node:fs";
 
           const HARDCODED_PROTECTED = [
@@ -208,12 +209,84 @@ jobs:
             await fail(".factory/policy.yaml missing or empty on base commit.");
           }
 
+          function unquoteYamlScalar(val) {
+            const s = val.trim();
+            if (s.length >= 2 && s.startsWith('"') && s.endsWith('"')) {
+              return JSON.parse(s);
+            }
+            if (s.length >= 2 && s.startsWith("'") && s.endsWith("'")) {
+              return s.slice(1, -1).replace(/''/g, "'");
+            }
+            if (/^-?\d+$/.test(s)) return Number(s);
+            if (s === "true") return true;
+            if (s === "false") return false;
+            return s;
+          }
+
+          function parseSimpleBlockYaml(raw) {
+            const hashChar = String.fromCharCode(35);
+            const out = {};
+            let currentArrayKey = null;
+            for (const rawLine of raw.split(/\r?\n/)) {
+              const trimmed = rawLine.trim();
+              if (!trimmed || trimmed.startsWith(hashChar) || trimmed === "---") {
+                continue;
+              }
+              if (trimmed.startsWith("- ")) {
+                if (!currentArrayKey) {
+                  throw new Error(`Unexpected list item: ${trimmed}`);
+                }
+                out[currentArrayKey].push(String(unquoteYamlScalar(trimmed.slice(2))));
+                continue;
+              }
+              const colonIdx = rawLine.indexOf(":");
+              if (colonIdx <= 0) {
+                throw new Error(`Unsupported YAML line: ${rawLine}`);
+              }
+              const key = rawLine.slice(0, colonIdx).trim();
+              const rest = rawLine.slice(colonIdx + 1).trim();
+              if (!rest) {
+                currentArrayKey = key;
+                out[key] = [];
+              } else if (rest === "[]") {
+                currentArrayKey = null;
+                out[key] = [];
+              } else {
+                currentArrayKey = null;
+                out[key] = unquoteYamlScalar(rest);
+              }
+            }
+            return out;
+          }
+
+          function parsePolicy(raw) {
+            const trimmed = raw.trim();
+            if (trimmed.startsWith("{")) {
+              try {
+                return JSON.parse(trimmed);
+              } catch {}
+            }
+            try {
+              const jsonOut = execFileSync(
+                "python3",
+                ["-c", "import sys, yaml, json; json.dump(yaml.safe_load(sys.stdin), sys.stdout)"],
+                { input: raw, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] }
+              );
+              return JSON.parse(jsonOut);
+            } catch {
+              return parseSimpleBlockYaml(raw);
+            }
+          }
+
           let policy;
           try {
             const raw = Buffer.from(policyFile.content, "base64").toString("utf8");
-            policy = JSON.parse(raw);
+            policy = parsePolicy(raw);
+            if (!policy || typeof policy !== "object" || Array.isArray(policy)) {
+              throw new Error("Policy root must be a mapping/object");
+            }
           } catch (err) {
-            await fail(`.factory/policy.yaml must be valid JSON-subset YAML: ${err.message}`);
+            await fail(`.factory/policy.yaml must be valid YAML or JSON: ${err.message}`);
           }
 
           if (
