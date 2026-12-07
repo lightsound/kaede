@@ -42,6 +42,8 @@ function harness() {
   const joins: unknown[] = [];
   const unsubscribed: string[] = [];
   let subCount = 0;
+  let stale = false;
+  const pendingApplied: (() => void)[] = [];
   const conn = fakeConnection({
     player,
     playerName,
@@ -72,9 +74,18 @@ function harness() {
       subscribe: () => {
         subCount += 1;
         const name = `sub${subCount}`;
-        applied?.();
+        const callback = applied;
+        let ended = false;
+        if (callback) {
+          pendingApplied.push(() => {
+            if (!ended) callback();
+          });
+        }
         return {
-          unsubscribe: () => unsubscribed.push(name),
+          unsubscribe: () => {
+            ended = true;
+            unsubscribed.push(name);
+          },
         };
       },
     };
@@ -90,7 +101,7 @@ function harness() {
     mapId: 0,
     mapSub: outgoing,
   } as unknown as Connected;
-  const rows = sessionRows(ME.toHexString(), () => false);
+  const rows = sessionRows(ME.toHexString(), () => stale);
 
   const calls: string[] = [];
   const gameApp = {
@@ -156,6 +167,12 @@ function harness() {
     calls,
     joins,
     unsubscribed,
+    flushApplied: () => {
+      for (const fire of pendingApplied.splice(0)) fire();
+    },
+    goStale: () => {
+      stale = true;
+    },
     heartbeats: () => heartbeats,
     rowUpdates: () => rowUpdates,
     zoneRefreshes: () => zoneRefreshes,
@@ -283,6 +300,8 @@ describe('createPlayerFeed.wireRowEvents', () => {
     expect(h.calls).toContain('game clearRemotePlayers');
     expect(h.calls).toContain(`game setMap ${mapFor(1).id}`);
     expect(h.zoneRefreshes()).toBe(1);
+    expect(h.unsubscribed).toEqual([]);
+    h.flushApplied();
     expect(h.unsubscribed).toEqual(['initial']);
     expect(h.calls).toContain('game start');
     expect(h.sim.prediction).toBeDefined();
@@ -291,7 +310,65 @@ describe('createPlayerFeed.wireRowEvents', () => {
     // IT (sub1), not the long-gone initial handle a second time.
     h.player.update(playerRow(ME, { mapId: 0 }));
     expect(h.sim.currentMapId).toBe(0);
+    h.flushApplied();
     expect(h.unsubscribed).toEqual(['initial', 'sub1']);
+  });
+
+  it('keeps the origin subscription until the new one applies', () => {
+    const h = harness();
+    h.player.seed([playerRow(ME)]);
+    h.feed.enterWorld();
+    h.feed.wireRowEvents({ reevaluate: () => {} });
+    h.calls.length = 0;
+    h.player.update(playerRow(ME, { mapId: 1 }));
+    expect(h.sim.currentMapId).toBe(1);
+    expect(h.calls).toContain('views clear');
+    expect(h.calls).toContain('game setMap 1');
+    expect(h.sim.prediction).toBeDefined();
+    expect(h.unsubscribed).toEqual([]);
+    h.flushApplied();
+    expect(h.unsubscribed).toEqual(['initial']);
+  });
+
+  it('records new-map rows and drops old-map rows while the subscriptions overlap', () => {
+    const h = harness();
+    h.player.seed([playerRow(ME)]);
+    h.feed.enterWorld();
+    h.feed.wireRowEvents({ reevaluate: () => {} });
+    h.player.update(playerRow(ME, { mapId: 1 }));
+    h.calls.length = 0;
+    h.player.insert(playerRow(OTHER, { mapId: 1 }));
+    expect(h.calls).toContain(`views record ${OTHER.toHexString()} |none|none|none|online`);
+    const third = new Identity(3n);
+    h.player.insert(playerRow(third, { mapId: 0 }));
+    expect(h.calls).toContain(`views remove ${third.toHexString()}`);
+    expect(h.calls).toContain(`game removeRemotePlayer ${third.toHexString()}`);
+  });
+
+  it('does not unsubscribe the origin when the session goes stale before the new one applies', () => {
+    const h = harness();
+    h.player.seed([playerRow(ME)]);
+    h.feed.enterWorld();
+    h.feed.wireRowEvents({ reevaluate: () => {} });
+    h.player.update(playerRow(ME, { mapId: 1 }));
+    h.goStale();
+    h.flushApplied();
+    expect(h.unsubscribed).toEqual([]);
+  });
+
+  it('drops the initial subscription across consecutive switches (0 -> 1 -> 0)', () => {
+    const h = harness();
+    h.player.seed([playerRow(ME)]);
+    h.feed.enterWorld();
+    h.feed.wireRowEvents({ reevaluate: () => {} });
+    h.player.update(playerRow(ME, { mapId: 1 }));
+    h.player.update(playerRow(ME, { mapId: 0 }));
+    expect(h.unsubscribed).toEqual([]);
+    h.flushApplied();
+    expect(h.unsubscribed).toContain('initial');
+    expect(h.unsubscribed).toContain('sub1');
+    expect(h.unsubscribed).not.toContain('sub2');
+    expect(new Set(h.unsubscribed).size).toBe(h.unsubscribed.length);
   });
 
   it('tears the sim down when the own row is deleted and re-runs admission', () => {

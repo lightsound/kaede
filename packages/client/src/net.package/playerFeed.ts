@@ -84,6 +84,7 @@ export function createPlayerFeed(
   const { sim, gameApp, remoteViews } = deps;
 
   let mapSub = settled.mapSub;
+  const retired = new Set<typeof mapSub>();
 
   // Names live on player_name, split off the hot row so movement updates
   // do not re-broadcast them (ROADMAP Phase 2 の player 行ダイエット). The
@@ -169,7 +170,8 @@ export function createPlayerFeed(
     gameApp.setMap(mapFor(row.mapId));
     deps.refreshZones();
     handleOwnRow(row);
-    const outgoing = mapSub;
+    retired.add(mapSub);
+    const outgoing = [...retired];
     // The destination's rows just landed as insert events (recordRemote
     // picked them up). A stale session's socket is gone or superseded, and
     // its handles die with the connection — only a live session needs to
@@ -177,7 +179,9 @@ export function createPlayerFeed(
     mapSub = subscribeMapRows(
       c,
       row.mapId,
-      rows.live(() => outgoing.unsubscribe()),
+      rows.live(() => {
+        for (const handle of outgoing) if (retired.delete(handle)) handle.unsubscribe();
+      }),
     );
   };
 
