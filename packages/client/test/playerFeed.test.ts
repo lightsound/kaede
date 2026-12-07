@@ -43,7 +43,7 @@ function harness() {
   const unsubscribed: string[] = [];
   let subCount = 0;
   let stale = false;
-  const pendingApplied: (() => void)[] = [];
+  const subs = new Map<string, { fire: () => void; unsubscribeApplied: boolean }>();
   const conn = fakeConnection({
     player,
     playerName,
@@ -75,15 +75,15 @@ function harness() {
         subCount += 1;
         const name = `sub${subCount}`;
         const callback = applied;
-        let ended = false;
-        if (callback) {
-          pendingApplied.push(() => {
-            if (!ended) callback();
-          });
-        }
+        const entry = {
+          unsubscribeApplied: false,
+          fire: () => {
+            if (!entry.unsubscribeApplied) callback?.();
+          },
+        };
+        subs.set(name, entry);
         return {
           unsubscribe: () => {
-            ended = true;
             unsubscribed.push(name);
           },
         };
@@ -168,7 +168,19 @@ function harness() {
     joins,
     unsubscribed,
     flushApplied: () => {
-      for (const fire of pendingApplied.splice(0)) fire();
+      for (const [name, entry] of [...subs]) {
+        subs.delete(name);
+        entry.fire();
+      }
+    },
+    applySub: (name: string) => {
+      const entry = subs.get(name);
+      subs.delete(name);
+      entry?.fire();
+    },
+    ackUnsubscribe: (name: string) => {
+      const entry = subs.get(name);
+      if (entry) entry.unsubscribeApplied = true;
     },
     goStale: () => {
       stale = true;
@@ -369,6 +381,33 @@ describe('createPlayerFeed.wireRowEvents', () => {
     expect(h.unsubscribed).toContain('sub1');
     expect(h.unsubscribed).not.toContain('sub2');
     expect(new Set(h.unsubscribed).size).toBe(h.unsubscribed.length);
+  });
+
+  it('drops the initial subscription when sub1 is unsubscribed before its own apply (0 -> 1 -> 0)', () => {
+    const h = harness();
+    h.player.seed([playerRow(ME)]);
+    h.feed.enterWorld();
+    h.feed.wireRowEvents({ reevaluate: () => {} });
+    h.player.update(playerRow(ME, { mapId: 1 }));
+    h.player.update(playerRow(ME, { mapId: 0 }));
+    h.applySub('sub2');
+    expect(h.unsubscribed).toEqual(['initial', 'sub1']);
+    h.ackUnsubscribe('sub1');
+    h.applySub('sub1');
+    expect(h.unsubscribed).toEqual(['initial', 'sub1']);
+  });
+
+  it('does not unsubscribe twice when sub1 applies after its unsubscribe request (0 -> 1 -> 0)', () => {
+    const h = harness();
+    h.player.seed([playerRow(ME)]);
+    h.feed.enterWorld();
+    h.feed.wireRowEvents({ reevaluate: () => {} });
+    h.player.update(playerRow(ME, { mapId: 1 }));
+    h.player.update(playerRow(ME, { mapId: 0 }));
+    h.applySub('sub2');
+    expect(h.unsubscribed).toEqual(['initial', 'sub1']);
+    h.applySub('sub1');
+    expect(h.unsubscribed).toEqual(['initial', 'sub1']);
   });
 
   it('tears the sim down when the own row is deleted and re-runs admission', () => {
