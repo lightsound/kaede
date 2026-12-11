@@ -11,7 +11,7 @@
     "outdir": "packages/client/dist",
     "assets": {
       "directory": "../packages/client/dist",
-      "hash": "501b1834c155ff6c175926f4046a0adb479a4335f29f72b40bdc161407b977f4",
+      "hash": "7bf06f4a1b74a5a00b13b9ee89c3563375262a4772baba0e386fc4246827c78a",
       "notFoundHandling": "single-page-application"
     },
     "compatibility": {
@@ -44,11 +44,11 @@
     "routes": [],
     "crons": [],
     "tailConsumers": [],
-    "versionId": "cdcc4dab-dedb-4de4-8dc2-8f5f1c95741a",
-    "deploymentId": "4ae72c02-8a1b-47cd-b4cc-03074b297993",
+    "versionId": "b412a636-5143-4f09-910f-b2102849a8c7",
+    "deploymentId": "7a15ab85-4a60-49bd-b9c4-2a9ba5b3be9f",
     "secretNames": [],
     "hash": {
-      "assets": "501b1834c155ff6c175926f4046a0adb479a4335f29f72b40bdc161407b977f4",
+      "assets": "7bf06f4a1b74a5a00b13b9ee89c3563375262a4772baba0e386fc4246827c78a",
       "metadata": "02c4ca75e61eac914ad4baed4929d629530dbf00cd161fa5bc6f4f9058b8f7f5"
     }
   },
