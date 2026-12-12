@@ -14,7 +14,7 @@
   - ビルドやツールの設定（どの階層でも）：`tsconfig*.json`、`vite.config.*`。ルートの `.fallowrc*`、`.importlint*`
   - ルートの `scripts/`、`src/auth/`、`src/billing/`。どの階層でも `migrations/`
   - インフラとデプロイの状態（`infra/`、`.projects/`、`spacetime.json`）
-  - 本番の SpacetimeDB モジュールのテーブル定義（`packages/server/src/tables.ts`。本番のデータが入っている）と、接続・会員の受け入れを決めるコード（`packages/server/src/connection.ts`、`account.ts`、`membership.ts`）
+  - 本番の SpacetimeDB モジュールのテーブル定義（`packages/server/src/tables.ts`。本番のデータが入っている）と、接続・会員の受け入れを決めるコード（`packages/server/src/connection.ts`・`account.ts`・`membership.ts`、規則の本体の `packages/shared/src/auth.ts`・`membership.ts`・`guard.ts`・`sendGate.ts`）
   - ツールの設定（`bunfig.toml`、`.node-version`、`.cursorignore`）、コメントの基準値（`comment-baseline.json`。数を増やす変更はラチェットを緩める）
 - 変更の中身（どれか1つでもあれば聞く。旧工場の機械チェックが保留や push 拒否にしていたもの）：
   - バイナリファイル、シンボリックリンク、サブモジュールの追加・変更
@@ -39,7 +39,7 @@ squash でマージする。
 
 ## マージの後
 
-main への push で走る `CI` の `ci`・`e2e`・`deploy`（本番へ出す）がすべて成功すること。
+main への push で、成功すべきチェックは `ci`・`e2e`・`deploy` の3つ（どれも CI ワークフローの job。`deploy` が本番へ出す）。
 マージはそのまま本番への反映になる。`deploy` は Alchemy の状態を main へ書き戻すコミットを足す（`[skip ci]` 付き）ので、次の変更は毎回 main に追いつき直してから入る。
 マージの前のチェックは lint・テスト・クライアントのビルド・fallow の使われないコードと重複で、e2e とモジュールの bindings が最新かの確認は流していない（SpacetimeDB の CLI やブラウザが要るため）。どちらも CI の `ci`・`e2e` が見る。
 main のチェックが揺らぎで赤くなっても、工場は修理の変更しかマージしなくなる。揺らぎと分かったら報告し、チェックを流し直すかは運用者が決める。
