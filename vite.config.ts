@@ -8,7 +8,7 @@ import { defineConfig } from 'vite-plus';
  *
  * 除外パスは旧 biome.json の files.includes の否定分を引き継いだもの:
  * 生成物（module_bindings、Alchemy ステート）、ロックファイル、外部由来の
- * skills、整形対象外のドキュメントとワークフロー。
+ * skills、整形対象外のドキュメント。
  */
 const ignorePatterns = [
   '**/module_bindings/**',
@@ -16,7 +16,6 @@ const ignorePatterns = [
   'bun.lock',
   '**/skills/sp-*/**',
   '**/skills/stripe-projects-cli/**',
-  '.github/workflows/pullfrog.yml',
   'docs/factory-yield.md',
 ];
 
