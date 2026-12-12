@@ -3,9 +3,12 @@ import { normalizeSingleLineText } from '../src/text';
 
 describe('normalizeSingleLineText', () => {
   it('結合文字で組んだ文字は合成済みの文字と同じ結果になる(NFC)', () => {
-    expect(normalizeSingleLineText('が', 3)).toEqual({ ok: true, text: 'が' });
-    expect(normalizeSingleLineText('が', 3)).toEqual({ ok: true, text: 'が' });
-    expect(normalizeSingleLineText('é', 3)).toEqual({ ok: true, text: 'é' });
+    expect(normalizeSingleLineText('\u304B\u3099', 3)).toEqual({ ok: true, text: '\u304C' });
+    expect(normalizeSingleLineText('\u304C', 3)).toEqual({ ok: true, text: '\u304C' });
+  });
+
+  it('互換文字は置き換えない(NFKC ではない)', () => {
+    expect(normalizeSingleLineText('\uFF21', 3)).toEqual({ ok: true, text: '\uFF21' });
   });
 
   it('空白の連なりは 1 つにまとめ、前後の空白は削る', () => {
@@ -17,8 +20,8 @@ describe('normalizeSingleLineText', () => {
     expect(normalizeSingleLineText('', 10)).toEqual({ ok: false, reason: 'empty' });
   });
 
-  it('Unicode のカテゴリ C(制御文字・書式文字)を含む入力は forbidden-characters', () => {
-    for (const raw of ['a\u0007b', 'a‮b', 'a​b']) {
+  it('Unicode のカテゴリ C(制御文字・書式文字・私用文字)を含む入力は forbidden-characters', () => {
+    for (const raw of ['a\u0007b', 'a\u202Eb', 'a\u200Bb', 'a\uE000b']) {
       expect(normalizeSingleLineText(raw, 10)).toEqual({
         ok: false,
         reason: 'forbidden-characters',
@@ -31,14 +34,14 @@ describe('normalizeSingleLineText', () => {
     expect(normalizeSingleLineText('𠮷𠮷𠮷𠮷', 3)).toEqual({ ok: false, reason: 'too-long' });
   });
 
-  it('正規化前の長さが上限のちょうど 4 倍なら正規化まで進む', () => {
-    const raw = `${' '.repeat(5)}abc${' '.repeat(4)}`;
+  it('正規化前の長さを UTF-16 の単位で数え、上限のちょうど 4 倍なら正規化まで進む', () => {
+    const raw = `𠮷𠮷𠮷${' '.repeat(6)}`;
     expect(raw.length).toBe(12);
-    expect(normalizeSingleLineText(raw, 3)).toEqual({ ok: true, text: 'abc' });
+    expect(normalizeSingleLineText(raw, 3)).toEqual({ ok: true, text: '𠮷𠮷𠮷' });
   });
 
-  it('正規化前の長さが上限の 4 倍を超えると、空白を削れば収まる入力でも too-long', () => {
-    const raw = `${' '.repeat(5)}abc${' '.repeat(5)}`;
+  it('正規化前の長さ\u304C UTF-16 の単位で上限の 4 倍を超えると、空白を削れば収まる入力でも too-long', () => {
+    const raw = `𠮷𠮷𠮷${' '.repeat(7)}`;
     expect(raw.length).toBe(13);
     expect(normalizeSingleLineText(raw, 3)).toEqual({ ok: false, reason: 'too-long' });
   });
