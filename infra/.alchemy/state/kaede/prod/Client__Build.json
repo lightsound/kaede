@@ -13,8 +13,8 @@
   "attr": {
     "outdir": "../packages/client/dist",
     "hash": {
-      "input": "b4a32bb883a0a88df52d11936f44aef8a1e2c9cbee572ec812b62a7feeb226e3",
-      "output": "7bf06f4a1b74a5a00b13b9ee89c3563375262a4772baba0e386fc4246827c78a"
+      "input": "07830fcceb806bb8907ccc4617450f1e78cbbc261c171e9d0b42d58b954f57e4",
+      "output": "82c23b4d103f9e2874e026584f2bf7f9334e1b3c59923a9e8ccce5be2483e171"
     }
   },
   "bindings": [],
