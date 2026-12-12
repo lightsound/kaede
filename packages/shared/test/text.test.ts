@@ -20,8 +20,15 @@ describe('normalizeSingleLineText', () => {
     expect(normalizeSingleLineText('', 10)).toEqual({ ok: false, reason: 'empty' });
   });
 
-  it('Unicode のカテゴリ C(制御文字・書式文字・私用文字)を含む入力は forbidden-characters', () => {
-    for (const raw of ['a\u0007b', 'a\u202Eb', 'a\u200Bb', 'a\uE000b']) {
+  it('Unicode のカテゴリ C(制御・書式・私用・未割り当て・サロゲート)を含む入力は forbidden-characters', () => {
+    for (const raw of [
+      'a\u0007b',
+      'a\u202Eb',
+      'a\u200Bb',
+      'a\uE000b',
+      'a\u{10FFFF}b',
+      'a\uD800b',
+    ]) {
       expect(normalizeSingleLineText(raw, 10)).toEqual({
         ok: false,
         reason: 'forbidden-characters',
