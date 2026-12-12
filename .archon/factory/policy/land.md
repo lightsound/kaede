@@ -14,7 +14,9 @@
   - ビルドやツールの設定（どの階層でも）：`tsconfig*.json`、`vite.config.*`。ルートの `.fallowrc*`、`.importlint*`
   - ルートの `scripts/`、`src/auth/`、`src/billing/`。どの階層でも `migrations/`
   - インフラとデプロイの状態（`infra/`、`.projects/`、`spacetime.json`）
-  - 本番の SpacetimeDB モジュールのテーブル定義（`packages/server/src/tables.ts`。本番のデータが入っている）と、接続・会員の受け入れを決めるコード（`packages/server/src/connection.ts`・`account.ts`・`membership.ts`、規則の本体の `packages/shared/src/auth.ts`・`membership.ts`・`guard.ts`・`sendGate.ts`）
+  - 本番の SpacetimeDB モジュール（`packages/server/src/` の下のどのファイルでも。テーブル定義・接続と会員の受け入れ・reducer を含む）。マージがそのまま本番へのデプロイになり、本番のデータは取り消しても戻らないため、中身で判断せずフォルダで決める
+  - 接続と会員の受け入れの規則の本体（`packages/shared/src/auth.ts`・`membership.ts`・`guard.ts`・`sendGate.ts`）
+  - e2e の設定（`packages/e2e/playwright.config.ts`。必須のチェック `e2e` を設定で弱められるため）
   - ツールの設定（`bunfig.toml`、`.node-version`、`.cursorignore`）、コメントの基準値（`comment-baseline.json`。数を増やす変更はラチェットを緩める）
 - 変更の中身（どれか1つでもあれば聞く。旧工場の機械チェックが保留や push 拒否にしていたもの）：
   - バイナリファイル、シンボリックリンク、サブモジュールの追加・変更
