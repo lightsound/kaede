@@ -8,7 +8,7 @@
   },
   "dependencies": {
     "@kaede/shared": "workspace:*",
-    "spacetimedb": "2.16.3"
+    "spacetimedb": "2.18.0"
   },
   "devDependencies": {}
 }
