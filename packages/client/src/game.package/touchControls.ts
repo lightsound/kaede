@@ -1,4 +1,3 @@
-// fallow-ignore-file coverage-gaps -- builds PixiJS display objects and binds pointer events; needs a real canvas
 import type { PlayerInput } from '@kaede/shared';
 import { Circle, Container, Graphics, Text, TextStyle } from 'pixi.js';
 
@@ -39,7 +38,7 @@ function createButton(
   btnRadius: number,
   hitRadius: number,
   style: TextStyle,
-): { node: Container; pressed: () => boolean } {
+): { node: Container; show: (pressed: boolean) => void } {
   const node = new Container();
   node.position.set(cx, cy);
 
@@ -55,24 +54,52 @@ function createButton(
   node.eventMode = 'static';
   node.hitArea = new Circle(0, 0, hitRadius);
 
-  let down = false;
-  const press = () => {
-    down = true;
-    circle.alpha = PRESSED_ALPHA;
-    label.alpha = PRESSED_ALPHA;
-  };
-  const release = () => {
-    down = false;
-    circle.alpha = IDLE_ALPHA;
-    label.alpha = IDLE_ALPHA;
+  const show = (pressed: boolean) => {
+    circle.alpha = pressed ? PRESSED_ALPHA : IDLE_ALPHA;
+    label.alpha = pressed ? PRESSED_ALPHA : IDLE_ALPHA;
   };
 
-  node.on('pointerdown', press);
-  node.on('pointerup', release);
-  node.on('pointerupoutside', release);
-  node.on('pointercancel', release);
+  return { node, show };
+}
 
-  return { node, pressed: () => down };
+type Button = ReturnType<typeof createButton>;
+
+function trackPointers(buttons: Button[]): {
+  pressed: (button: Button) => boolean;
+  dispose: () => void;
+} {
+  const held = new Map<number, Button | null>();
+  const pressed = (button: Button) => [...held.values()].includes(button);
+  const refresh = () => {
+    for (const button of buttons) button.show(pressed(button));
+  };
+  const hold = (id: number, button: Button | null) => {
+    held.set(id, button);
+    refresh();
+  };
+  const release = ({ pointerId }: { pointerId: number }) => {
+    held.delete(pointerId);
+    refresh();
+  };
+
+  for (const button of buttons) {
+    button.node.on('pointerdown', ({ pointerId }) => hold(pointerId, button));
+    button.node.on('pointermove', ({ pointerId }) => {
+      if (held.has(pointerId)) hold(pointerId, button);
+    });
+    button.node.on('pointerout', ({ pointerId }) => {
+      if (held.get(pointerId) === button) hold(pointerId, null);
+    });
+    button.node.on('pointerup', release);
+    button.node.on('pointerupoutside', release);
+    button.node.on('pointercancel', release);
+  }
+  globalThis.addEventListener?.('pointercancel', release);
+
+  return {
+    pressed,
+    dispose: () => globalThis.removeEventListener?.('pointercancel', release),
+  };
 }
 
 export function createTouchControls(): {
@@ -99,6 +126,8 @@ export function createTouchControls(): {
   jumpCluster.addChild(jump.node);
   container.addChild(pad, jumpCluster);
 
+  const pointers = trackPointers([left, right, up, down, jump]);
+
   return {
     container,
     layout(width, height) {
@@ -111,13 +140,14 @@ export function createTouchControls(): {
       jumpCluster.position.set(width - JUMP_ANCHOR_X * t, height - JUMP_ANCHOR_Y * t);
     },
     sample: () => ({
-      left: left.pressed(),
-      right: right.pressed(),
-      up: up.pressed(),
-      down: down.pressed(),
-      jump: jump.pressed(),
+      left: pointers.pressed(left),
+      right: pointers.pressed(right),
+      up: pointers.pressed(up),
+      down: pointers.pressed(down),
+      jump: pointers.pressed(jump),
     }),
     dispose: () => {
+      pointers.dispose();
       container.destroy({ children: true });
     },
   };

@@ -1,4 +1,4 @@
-// fallow-ignore-file coverage-gaps -- builds PixiJS display objects against a live canvas (the touchControls precedent); the lifetime constants it applies are shared and the e2e chat/reaction specs assert the show/expire behavior end to end
+// fallow-ignore-file coverage-gaps -- builds PixiJS display objects against a live canvas; the lifetime constants it applies are shared and the e2e chat/reaction specs assert the show/expire behavior end to end
 
 // The transient displays above a player's avatar: the speech bubble (chat)
 // and the emoji reaction (ROADMAP Phase 2). One module because they share
