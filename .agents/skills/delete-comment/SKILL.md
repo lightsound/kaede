@@ -32,8 +32,9 @@ block comment) into exactly one category:
     "pin the wiring, not timing". Proper fix: make the fake fire
     asynchronously and pin the timing-dependent behaviour too.
   - `packages/client/src/game.package/touchControls.ts`: a finger sliding to
-    the neighbouring button does not transfer the press — "Acceptable."
-    Proper fix: hit-test on `pointermove` / revisit pointer capture.
+    the neighbouring button did not transfer the press — "Acceptable."
+    Proper fix (since applied): hit-test on `pointermove` / revisit pointer
+    capture.
 - **Stale** — references code, symbols, versions, or a state of the world that
   no longer exists. Always re-verify against the current tree (grep the
   symbol, check the pinned version) before acting on a Stale call.
